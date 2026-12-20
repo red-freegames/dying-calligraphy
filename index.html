@@ -139,6 +139,8 @@ h1 small{display:block;font-size:.42em;color:#e9dcdc;letter-spacing:.35em;margin
 #black{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:10;transition:opacity 1.1s ease-in;display:flex;align-items:center;justify-content:center}
 #black.on{opacity:1}
 #dokun{font-family:var(--brush);font-size:clamp(28px,9vw,54px);color:#5a0006;opacity:0;transition:opacity .25s,transform .25s;letter-spacing:.1em}
+#skipHint{position:absolute;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));margin:0;font-size:13px;letter-spacing:.08em;color:rgba(255,255,255,.45);opacity:0;transition:opacity .6s}
+#skipHint.on{opacity:1}
 #dokun.beat{opacity:1;transform:scale(1.12);color:#9b0a12;text-shadow:0 0 22px rgba(160,0,10,.6)}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:50}
 #flash.on{animation:flash 1.3s ease-out forwards}
@@ -323,7 +325,7 @@ h1 small{display:block;font-size:.42em;color:#e9dcdc;letter-spacing:.35em;margin
     <p>床に触れた瞬間、<br>最期の<b id="stageSec">5</b>秒が始まる……</p>
     <small>腕は重く、速くは書けない／指を離しても時間は止まらない</small>
   </div>
-  <div id="black"><p id="dokun"></p></div>
+  <div id="black"><p id="dokun"></p><p id="skipHint">タップでスキップ ▶</p></div>
 </section>
 
 <div id="flash"></div>
@@ -848,6 +850,8 @@ function resetGame() {
   ink.style.opacity = 1; pen.style.opacity = 1; fog.style.opacity = 0; noise.style.opacity = 0; dark.style.opacity = 0;
   tunnel.style.background = 'none';
   black.classList.remove('on'); dokun.textContent = ''; dokun.classList.remove('beat');
+  if (dying) { dying.timers.forEach(clearTimeout); dying = null; }
+  skipHint.classList.remove('on');
   msg.textContent = ''; msg.style.opacity = 1;
   const st = lvl();
   T = st.sec;
@@ -909,18 +913,41 @@ function die() {
     dokun.textContent = txt; dokun.classList.add('beat');
     setTimeout(() => dokun.classList.remove('beat'), 380);
   };
-  setTimeout(() => beat('ドクン……', 1.0), 250);
-  setTimeout(() => beat('ドクン……', 0.75), 1650);
-  setTimeout(() => beat('……ドクン', 0.35), 3250);
-  setTimeout(() => { dokun.style.transition = 'opacity 1.2s'; dokun.textContent = '（息絶えた）'; dokun.style.opacity = .5; }, 4300);
-  setTimeout(() => { buildResult(); }, 4400);
-  setTimeout(() => sfxFlashCharge(), 5600);
-  setTimeout(() => {
-    dokun.style.opacity = ''; dokun.style.transition = '';
-    sfxShutter(); vib(40);
-    flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on');
-    revealResult();
-  }, 6200);
+  dying = { t: performance.now(), built: false, timers: [] };
+  const at = (ms, f) => dying.timers.push(setTimeout(f, ms));
+  at(250, () => beat('ドクン……', 1.0));
+  at(700, () => skipHint.classList.add('on'));
+  at(1650, () => beat('ドクン……', 0.75));
+  at(3250, () => beat('……ドクン', 0.35));
+  at(4300, () => { dokun.style.transition = 'opacity 1.2s'; dokun.textContent = '（息絶えた）'; dokun.style.opacity = .5; });
+  at(4400, startBuild);
+  at(5600, () => sfxFlashCharge());
+  at(6200, shutterAndReveal);
+}
+// the heartbeat sequence can be skipped: tap / click / Space / Enter jumps straight to the photo flash
+let dying = null;
+const skipHint = $('#skipHint');
+function startBuild() {
+  if (dying && !dying.built) { dying.built = true; dying.build = buildResult().catch(e => console.warn(e)); }
+  return dying && dying.build;
+}
+function shutterAndReveal() {
+  if (dying) dying.timers.forEach(clearTimeout);
+  skipHint.classList.remove('on');
+  dokun.classList.remove('beat'); dokun.style.opacity = ''; dokun.style.transition = '';
+  sfxShutter(); vib(40);
+  flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on');
+  revealResult();   // waits for the result if it is still being made
+}
+function skipDying() {
+  // ignore the first moment, so a stroke still going when time runs out does not skip by accident
+  if (state !== 'dying' || !dying || performance.now() - dying.t < 600) return;
+  dying.timers.forEach(clearTimeout); dying.timers = [];
+  skipHint.classList.remove('on');
+  const d = dying;
+  d.t = Infinity;   // one skip is enough
+  // the flash goes off the moment the result is ready (analysing the writing takes a moment)
+  Promise.resolve(startBuild()).then(() => { if (dying === d && state === 'dying') shutterAndReveal(); });
 }
 
 /* ---------- analysis ---------- */
@@ -1871,12 +1898,16 @@ game.addEventListener('pointerdown', e => {
   setRaw(e);
   if (state === 'ready' || state === 'play') touchMode = e.pointerType !== 'mouse';
   if (state === 'ready') { initAudio(); startPlay(performance.now()); }
+  if (state === 'dying') { skipDying(); return; }
   if (state !== 'play') return;
   try { game.setPointerCapture(e.pointerId); } catch (err) {}
   down = true;
   beginStroke(performance.now());
 });
 game.addEventListener('pointermove', setRaw);
+document.addEventListener('keydown', e => {
+  if (state === 'dying' && (e.key === ' ' || e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); skipDying(); }
+});
 const up = e => {
   if (e.pointerType !== 'mouse') hasPointer = false;
   if (!down) return;
