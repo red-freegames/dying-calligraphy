@@ -1821,15 +1821,15 @@ function stageShareText(r, mode) {
   if (r.custom) {
     const who = r.victim ? `${r.victim}が` : '瀕死の私が';
     const body = mode === 'quiz'
-      ? `カスタム事件（${r.sec}秒）で、${who}最期に遺した血文字。\nヒント：「${odaiHint(r.odai)}」\n血文字の再現度 ${rate}\nみんな、何と書いたか解読して🩸\n#ダイイングカリグラフィー`
-      : `カスタム事件（${r.sec}秒）で、${who}最期に「${r.odai}」と遺した血文字がこちら。\n血文字の再現度 ${rate}【${r.verdict}】\n#ダイイングカリグラフィー`;
+      ? `カスタム事件（${r.sec}秒）で、${who}最期に遺した血文字。\nヒント：「${odaiHint(r.odai)}」\n血文字の再現度 ${rate}\nみんな、何と書いたか解読して🩸\n#ダイイングカリグラフィー #REDFREEGAMES`
+      : `カスタム事件（${r.sec}秒）で、${who}最期に「${r.odai}」と遺した血文字がこちら。\n血文字の再現度 ${rate}【${r.verdict}】\n#ダイイングカリグラフィー #REDFREEGAMES`;
     // the post carries the plain game URL (the settings link is long); the setup screen still copies the settings link
     return withUrl(body);
   }
   if (mode === 'quiz') {
-    return withUrl(`${r.stageName}（${r.stageType}・${r.sec}秒）で、瀕死の私が遺したダイイングメッセージ。\nヒント：「${odaiHint(r.odai)}」\n捜査結果【${r.verdict}】解読率 ${rate}\n警察（みんな）、犯人の名前を解読してください🩸\n#ダイイングカリグラフィー`);
+    return withUrl(`${r.stageName}（${r.stageType}・${r.sec}秒）で、瀕死の私が遺したダイイングメッセージ。\nヒント：「${odaiHint(r.odai)}」\n捜査結果【${r.verdict}】解読率 ${rate}\n警察（みんな）、犯人の名前を解読してください🩸\n#ダイイングカリグラフィー #REDFREEGAMES`);
   }
-  return withUrl(`瀕死の私が「${r.odai}」と書いたつもりの血文字がこちら。\n${r.stageName}（${r.stageType}・${r.sec}秒）\n捜査結果【${r.verdict}】解読率 ${rate}\n#ダイイングカリグラフィー`);
+  return withUrl(`瀕死の私が「${r.odai}」と書いたつもりの血文字がこちら。\n${r.stageName}（${r.stageType}・${r.sec}秒）\n捜査結果【${r.verdict}】解読率 ${rate}\n#ダイイングカリグラフィー #REDFREEGAMES`);
 }
 function makeShareCtx(canvas, text, name) {
   const ctx = { canvas, blob: null, text, name };
